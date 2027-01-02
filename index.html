@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Tibers End Testinsel</title>
+<meta name="claude:search" content="Spielbare Testinsel des Rollenspiels Tibers End, läuft direkt im Browser auf Handy und PC. Man lädt die Insel mit einem Knopf und läuft dann mit zwei Daumen oder Tastatur durch Lager, Wald, Strand und Steg. Pixel-Look von schräg oben, mit Tageszeiten und Jahreszeiten.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<link rel="icon" href="start.jpg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=Alegreya+Sans:wght@400;700&display=swap">
+<style>
+:root{color-scheme:dark;--nacht:#0d110a;--ink:#f3ead3;--leise:#cfc9ad;--glut:#f0a43c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--nacht);color:var(--ink);font:17px/1.45 "Alegreya Sans",system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:none}
+#canvas{display:block;position:fixed;inset:0;touch-action:none;outline:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(16px,4vw,48px);background:linear-gradient(to top,#0d110af2 0,#0d110ab0 38%,#0d110a00 75%),url(start.jpg) 42% 30%/cover #0d110a;overflow:auto}
+h1{font:400 clamp(44px,9vw,92px)/.95 "Jacquard 24",Georgia,serif;margin:0 0 8px;text-shadow:0 2px 14px #000a}
+p{margin:0 0 6px;max-width:58ch;text-shadow:0 1px 6px #000c}
+#start p.leise{color:var(--leise)}
+button{font:700 19px/1 "Alegreya Sans",system-ui,sans-serif;color:#1c1206;background:var(--glut);border:0;border-radius:6px;min-height:54px;padding:0 30px;margin:14px 0 12px;align-self:flex-start;cursor:pointer;touch-action:manipulation}
+button:hover{background:#ffb954}button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.zweit{background:#f3ead326;color:var(--ink)}.zweit:hover{background:#f3ead340}
+#tafel{display:none;position:fixed;inset:0;z-index:4;padding:18px;background:#0d110a;overflow:auto}#tafel pre{font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;margin:0 0 12px;white-space:pre-wrap}
+#laden{display:none;margin:14px 0 12px;max-width:520px}
+#laden div{height:12px;border-radius:6px;background:#f3ead333;overflow:hidden}
+#balken{display:block;height:100%;width:0;background:var(--glut)}
+#balken.baut{animation:puls 1.1s ease-in-out infinite alternate}
+@keyframes puls{to{opacity:.35}}
+#stand{margin-top:8px}
+#start .klein{font-size:14px}#start a{color:inherit}
+#wort{display:none;position:fixed;z-index:2;top:10px;left:50%;transform:translateX(-50%);width:min(94vw,560px);gap:8px;margin:0;padding:8px;border-radius:8px;background:#0e0d0ae6}
+#wort.auf{display:flex}#wort input{flex:1;font:18px/1.2 "Alegreya Sans",system-ui,sans-serif;color:var(--ink);background:#f3ead31f;border:1px solid #f3ead355;border-radius:6px;padding:0 12px;min-height:48px;outline:none;-webkit-appearance:none;transition:color .15s}
+#wort input:focus{border-color:var(--glut)}#wort input::placeholder{color:#cfc9adb0}#wort input.fremd{color:transparent;transition:color 1.1s}#wort button{margin:0;min-height:48px;padding:0 18px;align-self:auto}
+#zu{display:none;background:#0d110ad9;border-radius:8px;padding:14px 18px;margin:14px 0 12px;max-width:520px}
+#fehler{display:none;position:fixed;inset:auto 16px 16px;padding:14px 18px;border-radius:6px;background:#4a1d14;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;z-index:3}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<main id="start">
+<h1>Tibers End</h1>
+<p>Testinsel, Fassung z7. Zum Ausprobieren, nichts davon ist fertig.</p>
+<p class="leise" id="hilfe">T Testmenü: bringt dich direkt in jede Situation. WASD gehen, Umschalt rennen, E oder Anklicken: benutzen, aufheben und sprechen, C schleichen, Q wahrnehmen, I Rucksack, 1 bis 4 Schnellleiste (lange drücken: wechseln). Leertaste Schlag, Strg Ausweichen, B Decken, X Anvisieren, F Fackel, V Schadenszahlen, O durchs Schlüsselloch sehen, Z Zeit schneller, G Regen, Mausrad Zoom, H Hilfe.</p>
+<div id="zu" role="alert"></div>
+<div id="knoepfe"><button id="los">Insel laden (277 MB)</button> <button id="messen" class="zweit">Leistung messen</button> <button id="app" class="zweit" hidden>App für Android laden (302 MB)</button></div>
+<div id="laden" role="status"><div><i id="balken"></i></div><p id="stand">Wird geladen …</p></div>
+<p class="leise klein">Gebaut mit der Godot Engine. <a href="lizenzen.txt">Lizenzen</a></p>
+</main>
+<form id="wort" autocomplete="off"><input id="feld" type="text" maxlength="60" placeholder="Wort, nach dem du fragen willst" aria-label="Wort, nach dem du fragen willst" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send"><button>Fragen</button></form>
+<div id="fehler" role="alert"></div>
+<div id="tafel"><p>Bitte ein Bildschirmfoto hiervon schicken:</p><pre id="werte"></pre><button id="weiter">Weiterspielen</button></div>
+<script src="insel.js"></script>
+<script>
+{
+// Der Datenpaket-Teil der Insel ist für eine Datei zu groß, liegt deshalb in Stücken bei und wird hier wieder zusammengesetzt.
+// Auf der gesperrten Seite sind diese Stücke verschlüsselt (AES-GCM, siehe verschluesseln.mjs). Der Schlüssel steht nur im Link hinter dem #.
+// Diesen Teil schickt der Browser nie an den Server.
+const TEILE = {"insel.pck": ["pck1.bin?e66ef6e6", "pck2.bin?e66ef6e6", "pck3.bin?e66ef6e6", "pck4.bin?e66ef6e6", "pck5.bin?e66ef6e6", "pck6.bin?e66ef6e6", "pck7.bin?e66ef6e6", "pck8.bin?e66ef6e6", "pck9.bin?e66ef6e6", "pck10.bin?e66ef6e6"], "insel.apk": ["app1.bin?0643be53", "app2.bin?0643be53", "app3.bin?0643be53", "app4.bin?0643be53", "app5.bin?0643be53", "app6.bin?0643be53", "app7.bin?0643be53", "app8.bin?0643be53", "app9.bin?0643be53", "app10.bin?0643be53", "app11.bin?0643be53", "app12.bin?0643be53"]}, GROESSEN = {"insel.wasm": 32012415, "insel.pck": 245466780}, SCHLOSS = {"satz":1048604,"probe":"UT27ocabdkrs6XN8oJ6TJbIZmphXa4Q3Ct2I8kkmhN5s"}, APP = 301722101;
+const $ = id => document.getElementById(id), finger = matchMedia('(pointer: coarse)').matches;
+const mb = b => Math.round(b / 1e6);
+function fehler(text) { $('fehler').textContent = text; $('fehler').style.display = 'block'; }
+if (finger) $('hilfe').textContent = 'Hochkant oder quer. Linker Daumen: ziehen zum Gehen, weit ziehen zum Rennen. Rechts unten Schlag, Ausweichen, Fackel, Schleichen und Wahrnehmen, im Kampf auch Decken und Anvisieren. Steht etwas zum Benutzen da, erscheint dafür ein Knopf. Zwei Finger: Zoom. Rechts oben Rucksack und Testmenü: Dort steht ganz oben, was neu ist.';
+
+const bytes = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), z => z.charCodeAt(0));
+let schluessel = null;
+const oeffnen = (satz, nummer) => crypto.subtle.decrypt({ name: 'AES-GCM', iv: satz.subarray(0, 12), additionalData: new Uint8Array(new Uint32Array([nummer]).buffer) }, schluessel, satz.subarray(12));
+// Der Schlüssel kommt aus dem Link. Er wird gemerkt, damit später auch die kurze Adresse genügt
+async function aufschliessen() {
+	if (!SCHLOSS) return true;
+	let gemerkt = '';
+	try { gemerkt = localStorage.getItem('insel-schluessel') || ''; } catch (e) { /* dann eben nur mit dem Link */ }
+	for (const t of [location.hash.slice(1), gemerkt]) {
+		try {
+			schluessel = await crypto.subtle.importKey('raw', bytes(t), 'AES-GCM', false, ['decrypt']);
+			await oeffnen(bytes(SCHLOSS.probe), 0xffffffff);
+			try { localStorage.setItem('insel-schluessel', t); } catch (e) { /* egal */ }
+			return true;
+		} catch (e) { schluessel = null; }
+	}
+	return false;
+}
+// Setzt aus beliebigen Häppchen wieder ganze Sätze zusammen und entschlüsselt sie
+function entsperrer(c) {
+	const satz = new Uint8Array(SCHLOSS ? SCHLOSS.satz : 0);
+	let voll = 0, nummer = 0;
+	const raus = async () => { if (voll) { c.enqueue(new Uint8Array(await oeffnen(satz.subarray(0, voll), nummer++))); voll = 0; } };
+	return { raus, async rein(b) {
+		let n = 0;
+		for (let i = 0; i < b.length;) {
+			const k = Math.min(b.length - i, satz.length - voll);
+			satz.set(b.subarray(i, i + k), voll);
+			voll += k; i += k;
+			if (voll === satz.length) { await raus(); n++; }
+		}
+		return n;
+	} };
+}
+
+const holen = window.fetch.bind(window);
+window.fetch = async (was, wie) => {
+	const teile = TEILE[String(was).split('/').pop()];
+	if (!teile) return holen(was, wie);
+	const teil = async n => {
+		const r = await holen(n);
+		if (!r.ok) throw new Error('Datenpaket ' + n + ' kam nicht an (' + r.status + ').');
+		return r.body.getReader();
+	};
+	let i = 1, leser = await teil(teile[0]), sperre;
+	return new Response(new ReadableStream({
+		start(c) { if (SCHLOSS) sperre = entsperrer(c); },
+		async pull(c) {
+			try {
+				for (;;) {
+					const { done, value } = await leser.read();
+					if (!done && !sperre) return c.enqueue(value);
+					if (!done) { if (await sperre.rein(value)) return; continue; }
+					if (sperre) await sperre.raus();      // am Ende jeder Datei kann ein kürzerer Satz stehen
+					if (i >= teile.length) return c.close();
+					leser = await teil(teile[i++]);
+				}
+			} catch (e) { fehler('Das Laden ist abgebrochen. Bitte die Seite neu laden.\n' + e.message); c.error(e); }
+		}
+	}));
+};
+
+// Godot 4.8 übersetzt jeden Shader zuerst in einer Grundfassung (erkennbar an APPLY_TONEMAPPING), die unser Spiel nie zeichnet, weil es in ein
+// HDR-Zwischenbild malt. Unter Windows waren das 35 von 48 Sekunden Startzeit, deshalb steht dort nur ein Platzhalter. Er ist pink: Taucht Pink im
+// Spiel auf, wird die Grundfassung doch gebraucht, dann diesen Block löschen.
+const P = WebGL2RenderingContext.prototype, roh = P.shaderSource;
+// Werte, die für ein ganzes Dreieck gelten („flat“ in den Shadern), nimmt WebGL von der letzten Ecke. Manche Browser müssen dafür jedes Netz umrechnen:
+// Gras und Laub kosteten so bis zu einem Drittel der Bilder (01.01.2027, gemessen mit Chrome unter Windows). Mit der ersten Ecke entfällt das, die App macht es ebenso.
+const leinwand = HTMLCanvasElement.prototype.getContext;
+HTMLCanvasElement.prototype.getContext = function (...was) {
+	const g = leinwand.apply(this, was), e = g instanceof WebGL2RenderingContext && g.getExtension('WEBGL_provoking_vertex');
+	if (e) e.provokingVertexWEBGL(e.FIRST_VERTEX_CONVENTION_WEBGL);
+	return g;
+};
+let karte = '', stelle = 'Aufbau';      // für die Fehlermeldung: welche Grafikkarte, und wie weit war das Spiel
+P.shaderSource = function (s, text) {
+	if (text.includes('#define BASE_PASS\n') && text.includes('#define APPLY_TONEMAPPING\n') && this.getShaderParameter(s, this.SHADER_TYPE) === this.FRAGMENT_SHADER)
+		text = '#version 300 es\nprecision mediump float;\nout vec4 farbe;\nvoid main() { farbe = vec4(1.0, 0.0, 1.0, 1.0); }\n';
+	if (!karte) { const e = this.getExtension('WEBGL_debug_renderer_info'); karte = this.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : this.RENDERER); }
+	return roh.call(this, s, text);
+};
+// Das Spiel zeigt hinter dem Ladebild einmal die ganze Insel (haupt.gd, _rundgang) und meldet sich hier
+let losgehen, rechnen = 0, bilder = 0, takt = 0;
+const werte = [], echt = window.devicePixelRatio, raf = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = f => raf(t => { const a = performance.now(); f(t); rechnen += performance.now() - a; bilder++; });
+// Gemalt reicht doppelte Punktdichte, dreifache kostet das iPhone mehr als das Doppelte
+const sparsam = sessionStorage.getItem('sparsam');      // nach einem Absturz: weniger Bildpunkte, kein Rundgang vorab
+if (echt > 2 || sparsam) Object.defineProperty(window, 'devicePixelRatio', { get: () => Math.min(echt, sparsam ? 1.5 : 2) });
+// Wie schnell malt der Browser ohne Spiel? 30 heißt Stromsparmodus
+{ let n = 0, a = 0; const z = t => { a = a || t; if (t - a < 1000) { n++; raf(z); } else takt = n; }; raf(z); }
+const bereit = new Promise(r => losgehen = r);
+window.insel = {
+	stelle(t) { stelle = 'Vorbereiten, ' + t; },
+	stand(i, n) { stelle = 'Vorbereiten, ' + Math.round(i / n * 100) + ' %'; if ($('balken')) { $('balken').className = ''; $('balken').style.width = i / n * 100 + '%'; $('stand').textContent = 'Die Insel wird vorbereitet, damit später nichts hakt: ' + Math.round(i / n * 100) + ' %'; } },
+	fertig() { losgehen(); },
+	// Gespräch am Handy (fenster.gd): Das Feld gehört der Seite, denn das iPhone öffnet die Tastatur nur, wenn der Finger ein echtes Feld trifft
+	schreiben(an) { $('wort').classList.toggle('auf', an); $('feld').value = ''; $('feld').classList.remove('fremd'); if (!an) $('feld').blur(); },
+	gehoert(ja) {
+		if (ja) { $('feld').value = ''; $('feld').blur(); scrollTo(0, 0); return; }      // Tastatur zu, damit man die Fragen sieht
+		$('feld').classList.add('fremd');                                              // das Wort sagt niemandem etwas und verblasst
+		setTimeout(() => { if ($('feld').classList.contains('fremd')) { $('feld').value = ''; $('feld').classList.remove('fremd'); } }, 1400);
+	},
+	// Messung (leistung.gd): neben der Bildzeit auch, wie lange der Prozessor je Bild rechnet. Ist das wenig, bremst die Grafik.
+	uhr() { rechnen = 0; bilder = 0; },
+	zeile(t) { werte.push(t + '   ' + (rechnen / Math.max(bilder, 1)).toFixed(1)); },
+	ergebnis(t) {
+		$('werte').textContent = 'Fassung z7, leerer Browser: ' + takt + ' Bilder/s\n' + t + ', Punktdichte ' + echt + '\n\nMessung                    je Bild   B/s    CPU\n' + werte.join('\n') + '\n\n' + navigator.userAgent;
+		$('tafel').style.display = 'block';
+		losgehen();
+	}
+};
+
+const fehlt = Engine.getMissingFeatures({ threads: false });
+if (fehlt.length) { $('los').disabled = $('messen').disabled = true; fehler('Dieser Browser kann die Insel nicht zeigen:\n' + fehlt.join('\n')); }
+
+$('wort').addEventListener('submit', e => { e.preventDefault(); const t = $('feld').value.trim(); if (t && window.insel.wort && !$('feld').classList.contains('fremd')) window.insel.wort(t); });
+aufschliessen().then(ja => {
+	if (ja) return;
+	$('knoepfe').style.display = 'none';
+	$('zu').style.display = 'block';
+	$('zu').textContent = 'Diese Insel ist abgeschlossen. Bitte öffne den vollständigen Link aus der Nachricht, der Teil hinter dem # gehört dazu.';
+});
+addEventListener('hashchange', () => { if (!schluessel && SCHLOSS) location.reload(); });
+
+$('weiter').addEventListener('click', () => { $('tafel').style.display = 'none'; $('canvas').focus(); });
+$('los').addEventListener('click', () => start([]));
+// Die Android-App liegt auf der gesperrten Seite mit dabei, genauso verschlüsselt wie die Spieldaten
+if (APP && !/iPhone|iPad|Macintosh/.test(navigator.userAgent)) $('app').hidden = false;
+$('app').addEventListener('click', async () => {
+	const k = $('app'), da = []; let n = 0;
+	k.disabled = true;
+	try {
+		const leser = (await fetch('insel.apk')).body.getReader();
+		for (;;) { const { done, value } = await leser.read(); if (done) break; da.push(value); n += value.length; k.textContent = 'App wird geladen: ' + mb(n) + ' von ' + mb(APP) + ' MB'; }
+	} catch (e) { return; }      // die Meldung dazu zeigt schon fetch
+	const a = document.createElement('a');
+	a.href = URL.createObjectURL(new Blob(da, { type: 'application/vnd.android.package-archive' })); a.download = 'Tibers_End_Testinsel.apk';
+	document.body.append(a); a.click(); a.remove();
+	k.textContent = 'App geladen, jetzt in den Downloads öffnen';
+});
+$('messen').addEventListener('click', () => start(['--leistung']));
+async function start(mehr) {
+	$('knoepfe').style.display = 'none';
+	$('laden').style.display = 'block';
+	if (finger) {          // Vollbild geht auf Android und dem iPad, das iPhone lehnt es ab
+		try { await document.documentElement.requestFullscreen(); } catch (e) { /* dann eben im Fenster */ }
+	}
+	const spiel = new Engine({
+		canvas: $('canvas'), executable: 'insel', mainPack: 'insel.pck', canvasResizePolicy: 2, focusCanvas: true, experimentalVK: false,
+		args: ['--', ...(finger ? ['--handy'] : []), ...(sparsam ? ['--sparsam', '--sparen=1'] : []), ...mehr], fileSizes: GROESSEN, gdextensionLibs: [], unloadAfterInit: true, serviceWorker: '',
+	});
+	try {
+		await spiel.startGame({ onProgress(da, alles) {
+			if (!$('balken')) return;      // meldet sich noch einmal, wenn das Startbild schon weg ist
+			$('balken').style.width = (alles ? da / alles * 100 : 0) + '%';
+			$('stand').textContent = da < alles ? mb(da) + ' von ' + mb(alles) + ' MB' : 'Die Insel wird aufgebaut. Beim ersten Mal kann das bis zu einer Minute dauern.';
+			if (da >= alles) $('balken').className = 'baut';
+		} });
+		await bereit;
+		$('start').remove();
+		document.body.classList.add('spielt'); stelle = 'im Spiel';
+		$('canvas').focus();
+	} catch (e) { fehler('Die Insel startet nicht. Bitte schick ein Bildschirmfoto hiervon:\n' + (e && e.message || e) + '\n' + navigator.userAgent); }
+}
+// Kommt vor Godots eigener Meldung, die nur auf Englisch „bitte neu laden“ sagt
+$('canvas').addEventListener('webglcontextlost', e => {
+	e.preventDefault(); e.stopImmediatePropagation();
+	fehler('Die Grafik ist abgestürzt, meist weil dem Browser der Grafikspeicher ausgeht. Bitte mach ein Bildschirmfoto hiervon und drück dann auf den Knopf.\nStelle: ' + stelle + (sparsam ? ' (sparsam)' : '') + '\nGrafik: ' + karte + '\n' + navigator.userAgent + '\n');
+	const k = document.createElement('button'); k.textContent = 'Sparsam neu laden'; $('fehler').append(k);
+	k.addEventListener('click', () => { sessionStorage.setItem('sparsam', '1'); location.reload(); });
+}, true);
+$('canvas').addEventListener('contextmenu', e => e.preventDefault());
+}
+</script>
+</body>
+</html>
